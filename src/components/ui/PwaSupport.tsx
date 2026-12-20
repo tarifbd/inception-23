@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
 import { Download, X } from 'lucide-react';
+import { scheduleAfterPageLoad } from '@/lib/deferred-media';
 
 interface InstallPrompt extends Event {
   prompt(): Promise<void>;
@@ -18,8 +19,10 @@ export function PwaSupport() {
 
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || !('serviceWorker' in navigator) || privatePage) return;
-    void navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
-      .catch(() => console.warn('Offline support could not be registered.'));
+    return scheduleAfterPageLoad(() => {
+      void navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+        .catch(() => console.warn('Offline support could not be registered.'));
+    });
   }, [privatePage]);
 
   useEffect(() => {

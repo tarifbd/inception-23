@@ -18,17 +18,17 @@
     "@lottiefiles/dotlottie-react": "^0.19.4",
     "@lottiefiles/dotlottie-web": "0.74.0",
     "@prisma/client": "^5.22.0",
-    "@vercel/blob": "2.6.1",
+    "@vercel/blob": "3.0.0",
     "clsx": "^2.1.0",
     "framer-motion": "^11.0.0",
     "gsap": "^3.15.0",
     "lucide-react": "^0.473.0",
-    "next": "15.5.22",
+    "next": "15.5.31",
     "prisma": "^5.22.0",
     "react": "19.2.8",
     "react-dom": "19.2.8",
-    "sanitize-html": "2.17.7",
-    "sharp": "0.35.3",
+    "sanitize-html": "2.19.0",
+    "sharp": "0.35.6",
     "tailwind-merge": "^2.2.0",
     "zustand": "^4.5.0"
   },
@@ -39,7 +39,7 @@
     "@types/sanitize-html": "2.16.1",
     "autoprefixer": "^10.4.17",
     "eslint": "^9.39.2",
-    "eslint-config-next": "15.5.22",
+    "eslint-config-next": "15.5.31",
     "postcss": "8.5.23",
     "tailwindcss": "^3.4.1",
     "typescript": "^5.0.0"
@@ -49,6 +49,12 @@
   },
   "overrides": {
     "postcss": "8.5.23",
-    "sharp": "0.35.3"
+    "sharp": "0.35.6",
+    "minimatch@3": {
+      "brace-expansion": "1.1.21"
+    }
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
