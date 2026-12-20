@@ -65,6 +65,6 @@ export function HeroLottie({ src, className, paused, onReady }: {
     if (instance) void Promise.resolve(paused ? instance.pause() : instance.play()).catch(() => undefined);
   }, [paused]);
 
-  return <div ref={container} aria-hidden="true"
+  return <div ref={container} aria-hidden="true" data-hero-animation-ready={loaded}
     className={`relative h-full w-full bg-transparent transition-opacity duration-700 ${loaded ? 'opacity-100' : 'opacity-0'} ${className}`} />;
 }

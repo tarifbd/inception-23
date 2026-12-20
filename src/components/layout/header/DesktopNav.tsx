@@ -28,6 +28,7 @@ export function DesktopNav({ activeMenu, setActiveMenu, navItems }: DesktopNavPr
             data-desktop-nav-link
             key={item.label}
             href={item.href}
+            prefetch={false}
             onMouseEnter={() => (menu ? setActiveMenu(menu) : setActiveMenu(null))}
             onFocus={() => (menu ? setActiveMenu(menu) : setActiveMenu(null))}
             aria-haspopup={menu ? 'menu' : undefined}

@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Image from 'next/image';
 import { BriefcaseBusiness, Cpu, Palette, Scale } from 'lucide-react';
+import { prefersLightweightMedia, scheduleAfterPageLoad, type MediaConnection } from '@/lib/deferred-media';
 
 type HeroIconName = 'BriefcaseBusiness' | 'Cpu' | 'Palette' | 'Scale';
 
@@ -29,6 +30,49 @@ const HeroLottie = dynamic(
 );
 const HERO_ROTATION_MS = 5000;
 
+// The hero copy and controls are server-rendered. Large decorative media is
+// activated only after the initial document and its critical resources finish.
+function useDeferredHeroMedia() {
+  const [mediaReady, setMediaReady] = useState(false);
+  const [lightweight, setLightweight] = useState(false);
+
+  useEffect(() => {
+    const connection = (navigator as Navigator & { connection?: MediaConnection }).connection;
+    const updateConnection = () => setLightweight(prefersLightweightMedia(connection));
+    updateConnection();
+    connection?.addEventListener('change', updateConnection);
+
+    const cancel = scheduleAfterPageLoad(() => setMediaReady(true));
+
+    return () => {
+      cancel();
+      connection?.removeEventListener('change', updateConnection);
+    };
+  }, []);
+
+  return { mediaReady, lightweight };
+}
+
+function VisualFallback({ icon, accent, hidden = false }: {
+  icon: HeroIconName;
+  accent: string;
+  hidden?: boolean;
+}) {
+  const Icon = iconMap[icon];
+  return (
+    <div
+      aria-hidden="true"
+      className={`pointer-events-none absolute inset-[18%] grid place-items-center transition-opacity duration-700 motion-reduce:transition-none ${hidden ? 'opacity-0' : 'opacity-100'}`}
+      style={{ color: accent }}
+    >
+      <div className="absolute inset-0 rounded-full bg-current opacity-[0.06]" />
+      <div className="absolute inset-[15%] rounded-full border border-current opacity-20" />
+      <div className="absolute inset-[28%] rounded-full border border-current opacity-15" />
+      <Icon className="relative h-[28%] w-[28%] opacity-60" strokeWidth={1.2} />
+    </div>
+  );
+}
+
 function StableLottie({
   src,
   label,
@@ -36,6 +80,7 @@ function StableLottie({
   paused,
   accent,
   staticOnly,
+  icon,
 }: {
   src: string;
   label: string;
@@ -43,16 +88,13 @@ function StableLottie({
   paused: boolean;
   accent: string;
   staticOnly: boolean;
+  icon: HeroIconName;
 }) {
   const [loaded, setLoaded] = useState(false);
 
   return (
     <div className="hero-lottie-player relative h-full w-full" role="img" aria-label={label}>
-      <div
-        aria-hidden="true"
-        className={`hero-lottie-fallback absolute inset-[18%] rounded-full blur-3xl transition-opacity duration-700 ${loaded ? 'opacity-0' : 'opacity-30'}`}
-        style={{ background: `radial-gradient(circle, color-mix(in srgb, ${accent} 22%, transparent), transparent 68%)` }}
-      />
+      <VisualFallback icon={icon} accent={accent} hidden={loaded && !staticOnly} />
       {!staticOnly ? (
         <HeroLottie src={src} paused={paused} className={className} onReady={() => setLoaded(true)} />
       ) : null}
@@ -60,7 +102,7 @@ function StableLottie({
   );
 }
 
-function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; paused: boolean; staticOnly: boolean }) {
+function HeroVisual({ slide, paused, staticOnly, initialSlide }: { slide: HeroCarouselSlide; paused: boolean; staticOnly: boolean; initialSlide: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
 
   useEffect(() => {
@@ -68,7 +110,7 @@ function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; p
     if (!video) return;
     if (paused) video.pause();
     else void video.play().catch(() => undefined);
-  }, [paused]);
+  }, [paused, staticOnly]);
 
   if (slide.visualType === 'image' && slide.visualUrl) {
     return (
@@ -77,7 +119,8 @@ function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; p
           src={slide.visualUrl}
           alt={slide.visualAlt || slide.label}
           fill
-          priority
+          priority={initialSlide}
+          loading={initialSlide ? undefined : 'lazy'}
           sizes="(max-width: 1023px) 90vw, 46vw"
           className="object-cover"
         />
@@ -86,6 +129,13 @@ function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; p
   }
 
   if (slide.visualType === 'video' && slide.visualUrl) {
+    if (staticOnly) {
+      return (
+        <div className="relative h-full w-full" role="img" aria-label={slide.visualAlt || slide.label}>
+          <VisualFallback icon={slide.icon} accent={slide.accentHex} />
+        </div>
+      );
+    }
     return (
       <div className="ui-media h-full w-full overflow-hidden border border-white/80 bg-white dark:border-white/10 dark:bg-night-900">
         <video
@@ -94,6 +144,7 @@ function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; p
           className="h-full w-full object-cover"
           autoPlay={!paused}
           muted
+          preload="none"
           loop
           playsInline
           aria-label={slide.visualAlt || slide.label}
@@ -104,7 +155,9 @@ function HeroVisual({ slide, paused, staticOnly }: { slide: HeroCarouselSlide; p
 
   return (
     <StableLottie
+      key={`${slide.visualUrl || slide.lottie}:${staticOnly}`}
       src={slide.visualUrl || slide.lottie}
+      icon={slide.icon}
       label={slide.visualAlt || `${slide.label} illustration`}
       className={slide.lottieClass}
       paused={paused}
@@ -128,10 +181,12 @@ export function HeroCarousel({
   const [pageActive, setPageActive] = useState(true);
   const [sectionVisible, setSectionVisible] = useState(true);
   const [reduceMotion, setReduceMotion] = useState(false);
+  const { mediaReady, lightweight } = useDeferredHeroMedia();
+  const [hasVisibleMedia, setHasVisibleMedia] = useState(false);
   const safeSlide = activeSlide >= 0 && activeSlide < slides.length ? activeSlide : 0;
   const current = slides[safeSlide];
   const paperStyle = { '--hero-accent': current.accentHex } as CSSProperties;
-  const paused = reduceMotion || !pageActive || !sectionVisible;
+  const paused = reduceMotion || lightweight || !pageActive || !sectionVisible;
 
   useEffect(() => {
     const updatePageActivity = () => setPageActive(!document.hidden);
@@ -163,12 +218,16 @@ export function HeroCarousel({
   }, []);
 
   useEffect(() => {
-    if (paused || slides.length < 2) return;
+    if (mediaReady && !paused) setHasVisibleMedia(true);
+  }, [mediaReady, paused]);
+
+  useEffect(() => {
+    if (!hasVisibleMedia || paused || slides.length < 2) return;
     const timer = window.setTimeout(() => {
       setActiveSlide((value) => (value + 1) % slides.length);
     }, HERO_ROTATION_MS);
     return () => window.clearTimeout(timer);
-  }, [activeSlide, paused, slides.length]);
+  }, [activeSlide, hasVisibleMedia, paused, slides.length]);
 
   return (
     <section
@@ -205,7 +264,8 @@ export function HeroCarousel({
                     <HeroVisual
                       slide={slide}
                       paused={paused || !isActive}
-                      staticOnly={Boolean(reduceMotion)}
+                      initialSlide={index === 0}
+                      staticOnly={!hasVisibleMedia || reduceMotion || lightweight}
                     />
                   ) : null}
                 </div>

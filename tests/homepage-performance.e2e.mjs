@@ -13,11 +13,11 @@ try {
   const workers = [];
   page.on('worker', worker => workers.push(worker));
   await page.goto(origin);
-  await page.locator('.hero-lottie-player .opacity-100').waitFor({ state: 'visible' });
+  await page.locator('.hero-lottie-player [data-hero-animation-ready=\'true\']').waitFor({ state: 'visible' });
   assert.equal(await page.locator('canvas').count(), 1);
   assert.ok(workers.length > 0, 'Animation has a worker');
   await page.getByRole('button', { name: 'Show Legal Support' }).click();
-  await page.locator('.hero-lottie-player .opacity-100').waitFor({ state: 'visible' });
+  await page.locator('.hero-lottie-player [data-hero-animation-ready=\'true\']').waitFor({ state: 'visible' });
   assert.equal(await page.locator('canvas').count(), 1, 'Inactive slide does not mount an animation');
   await page.screenshot({ path: '.cache/lighthouse/hero-desktop.png' });
   await page.setViewportSize({ width: 412, height: 823 });
@@ -29,6 +29,20 @@ try {
   assert.equal(llms.status(), 200);
   assert.match(await llms.text(), /# Inception 23/);
   assert.deepEqual(errors, []);
+
+  const reduced = await browser.newPage({ viewport: { width: 412, height: 823 }, reducedMotion: 'reduce' });
+  const mediaRequests = [];
+  reduced.on('request', (request) => {
+    if (/\/(animations|wasm)\//.test(new URL(request.url()).pathname)) mediaRequests.push(request.url());
+  });
+  await reduced.goto(origin);
+  await reduced.locator('.hero-lottie-player').waitFor({ state: 'visible' });
+  await reduced.getByRole('button', { name: 'Show Legal Support' }).click();
+  await reduced.getByRole('heading', { name: /careful legal support/i }).waitFor({ state: 'visible' });
+  await reduced.waitForTimeout(2500); // allow the post-load/idle activation window to pass
+  assert.equal(await reduced.locator('.hero-lottie-player canvas').count(), 0);
+  assert.deepEqual(mediaRequests, [], 'Reduced motion skips decorative animation downloads');
+  await reduced.close();
   console.log('PASS: worker animation loads and switches, one canvas, mobile/desktop rendering, no page errors, tracking config and llms.txt return 200.');
 } finally {
   await browser.close();

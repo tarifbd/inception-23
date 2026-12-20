@@ -92,7 +92,7 @@ const nextConfig: NextConfig = {
           { key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' },
         ],
       },
-      ...['/main-services/:path*', '/solutions/:path*', '/animations/:path*', '/team/:path*'].map(
+      ...['/main-services/:path*', '/solutions/:path*', '/animations/:path*', '/team/:path*', '/fonts/:path*'].map(
         (source) => ({
           source,
           headers: [{ key: 'Cache-Control', value: 'public, max-age=86400, stale-while-revalidate=604800' }],
